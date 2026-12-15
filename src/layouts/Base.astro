@@ -1,0 +1,47 @@
+---
+import '../styles/global.css';
+import Header from '../components/Header.astro';
+
+interface Props {
+  title: string;
+  description?: string;
+  /** On the home page the HA. mark is the page h1 instead of a link home. */
+  home?: boolean;
+}
+
+const {
+  title,
+  description = "Hardy Ahuja is a Software Development student at SAIT in Calgary who builds full-stack web apps and client sites.",
+  home = false,
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- Theme is set before first paint to avoid a flash. localStorage is guarded. -->
+    <script is:inline>
+      (function () {
+        var d = document.documentElement, t = null;
+        try { t = localStorage.getItem('theme'); } catch (e) {}
+        if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        d.dataset.theme = t;
+      })();
+    </script>
+  </head>
+  <body>
+    <div class="page">
+      <Header home={home} />
+      <slot />
+      <footer class="foot mono">
+        <span>Hardy Ahuja · Calgary, AB</span>
+        <span>© {new Date().getFullYear()} · Built with Astro</span>
+      </footer>
+    </div>
+  </body>
+</html>

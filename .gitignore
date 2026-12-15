@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.astro/
+.DS_Store
+
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+.dev.vars
+
+# Local tool settings
+**/settings.local.json
+.impeccable/config.local.json
+.impeccable/hook.cache.json
