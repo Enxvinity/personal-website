@@ -1,0 +1,190 @@
+---
+import Base from '../layouts/Base.astro';
+import { items as baseItems } from '../data/items';
+import IndexRow from '../components/IndexRow.astro';
+import { getRepoDetail } from '../lib/github';
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+/** Image files dropped into public/images/<dir>/ show up in that item's Inspector gallery. */
+const galleryImages = (dir: string): string[] => {
+  try {
+    return readdirSync(join(process.cwd(), 'public', 'images', dir))
+      .filter((f) => /\.(jpe?g|png|webp|avif|gif)$/i.test(f))
+      .sort()
+      .map((f) => `/images/${dir}/${encodeURIComponent(f)}`);
+  } catch {
+    return [];
+  }
+};
+
+// Items tied to a GitHub repo take their summary and stack tags from it at build time.
+// If GitHub can't be reached, the hardcoded values in items.ts are kept.
+const items = await Promise.all(
+  baseItems.map(async (it) => {
+    if (it.gallery) return { ...it, gallery: { ...it.gallery, images: galleryImages(it.gallery.dir) } };
+    if (!it.repo) return it;
+    const live = await getRepoDetail(it.repo);
+    if (!live) return it;
+    return { ...it, summary: live.description ?? it.summary, tags: live.tags.length ? live.tags : it.tags };
+  }),
+);
+
+// The item data goes into the page as JSON for the Inspector script. Escaping <, > and & means
+// text from the GitHub API (like a repo description containing "</script>") can't break out of the tag.
+const safeJson = (value: unknown) =>
+  JSON.stringify(value).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
+
+const work = items.filter((i) => i.group === 'work');
+const offscreen = items.filter((i) => i.group === 'offscreen');
+const first = items[0]!;
+const total = String(items.length).padStart(2, '0');
+const label = (g: string) => (g === 'work' ? 'Selected Work' : 'Off-Screen');
+---
+
+<Base title="Hardy Ahuja · Index" home>
+  <main class="grid">
+    <section class="index" id="index" aria-label="Index">
+      <h2 class="sec mono"><span>Selected Work</span><span>({String(work.length).padStart(2, '0')})</span></h2>
+      {
+work.map((it, k) => <IndexRow item={it} i={k} />)
+      }
+      <a class="r see" href="/projects">
+        <span class="mono">All</span>
+        <span class="t">See All Projects</span>
+        <span class="mono c">/projects</span>
+        <span class="arr" aria-hidden="true">→</span>
+      </a>
+
+      <h2 class="sec mono"><span>Off-Screen</span><span>({String(offscreen.length).padStart(2, '0')})</span></h2>
+      {
+offscreen.map((it, k) => <IndexRow item={it} i={work.length + k} />)
+      }
+    </section>
+
+    <aside class="insp" id="insp" aria-label="Inspector">
+      <div class="hd mono"><span id="i-cat">{label(first.group)} / {first.category}</span><span id="i-pos">{first.index} / {total}</span></div>
+      <div class="track"><i id="i-bar" style={`width:${100 / items.length}%`}></i></div>
+      <div class="swap">
+        <div class="num" id="i-num">{first.index}</div>
+        <h2 id="i-title">{first.title}</h2>
+        <p class="s" id="i-sum">{first.summary}</p>
+        <div class="gal" id="i-gal" hidden={!first.gallery}></div>
+        <h3 class="mono lbl">Highlights</h3>
+        <ul class="hl" id="i-hl">{first.highlights.map((h) => <li>{h}</li>)}</ul>
+        <ul class="tags mono" id="i-tags">{first.tags.map((t) => <li>{t}</li>)}</ul>
+        <div class="actions" id="i-act">
+          {first.liveUrl && <a class="gh mono" href={first.liveUrl} target="_blank" rel="noopener noreferrer">Visit Live Site ↗</a>}
+          {first.badge && <span class="badge mono">{first.badge}</span>}
+          {first.githubUrl && <a class="gh mono" href={first.githubUrl} target="_blank" rel="noopener noreferrer">View on GitHub ↗</a>}
+          {first.pageLink && <a class="gh mono" href={first.pageLink.href}>{first.pageLink.label}</a>}
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script type="application/json" id="items-data" set:html={safeJson(items)} />
+</Base>
+
+<script>
+  import type { IndexItem } from '../data/items';
+
+  const data = JSON.parse(document.getElementById('items-data')?.textContent ?? '[]') as IndexItem[];
+  const $ = (id: string) => document.getElementById(id) as HTMLElement;
+  const insp = $('insp');
+  const index = $('index');
+  const rows = [...index.querySelectorAll<HTMLElement>('.r[data-i]')];
+  const focusables = [...index.querySelectorAll<HTMLElement>('.r')];
+  const total = String(data.length).padStart(2, '0');
+
+  const list = (el: HTMLElement, values: string[]) => {
+    el.replaceChildren(...values.map((v) => Object.assign(document.createElement('li'), { textContent: v })));
+  };
+
+  function fill(i: number) {
+    const d = data[i];
+    if (!d) return;
+    $('i-cat').textContent = `${d.group === 'work' ? 'Selected Work' : 'Off-Screen'} / ${d.category}`;
+    $('i-pos').textContent = `${d.index} / ${total}`;
+    $('i-num').textContent = d.index;
+    $('i-title').textContent = d.title;
+    $('i-sum').textContent = d.summary;
+    list($('i-hl'), d.highlights);
+    list($('i-tags'), d.tags);
+    const act = $('i-act');
+    act.replaceChildren();
+    const button = (href: string, text: string) =>
+      Object.assign(document.createElement('a'), { className: 'gh mono', href, target: '_blank', rel: 'noopener noreferrer', textContent: text });
+    if (d.liveUrl) act.append(button(d.liveUrl, 'Visit Live Site ↗'));
+    if (d.badge) act.append(Object.assign(document.createElement('span'), { className: 'badge mono', textContent: d.badge }));
+    if (d.githubUrl) act.append(button(d.githubUrl, 'View on GitHub ↗'));
+    if (d.pageLink) act.append(Object.assign(document.createElement('a'), { className: 'gh mono', href: d.pageLink.href, textContent: d.pageLink.label }));
+
+    // Photo slot: real images once they exist in public/images/<dir>/, otherwise a bordered placeholder.
+    const gal = $('i-gal');
+    gal.hidden = !d.gallery;
+    gal.replaceChildren();
+    if (d.gallery) {
+      const imgs = d.gallery.images ?? [];
+      if (imgs.length) {
+        // Each thumbnail opens the full-size photo in a new tab.
+        gal.append(
+          ...imgs.map((src, n) => {
+            const link = Object.assign(document.createElement('a'), { href: src, target: '_blank', rel: 'noopener noreferrer' });
+            link.append(Object.assign(document.createElement('img'), { src, alt: `${d.title} photo ${n + 1}`, loading: 'lazy', decoding: 'async' }));
+            return link;
+          }),
+        );
+      } else {
+        const slot = Object.assign(document.createElement('div'), { className: 'slot' });
+        slot.append(Object.assign(document.createElement('span'), { className: 'mono', textContent: d.gallery.emptyLabel }));
+        gal.append(slot);
+      }
+    }
+  }
+
+  let pinned = 0;
+  let shown = -1;
+  let timer: number | undefined;
+
+  function show(i: number) {
+    rows.forEach((r, k) => r.classList.toggle('on', k === i));
+    if (i === shown) return;
+    const first = shown === -1;
+    shown = i;
+    $('i-bar').style.width = `${((i + 1) / data.length) * 100}%`;
+    if (first) return fill(i); // already server-rendered; no fade on load
+    window.clearTimeout(timer);
+    insp.classList.add('out');
+    timer = window.setTimeout(() => {
+      fill(i);
+      insp.classList.remove('out');
+    }, 160);
+  }
+
+  rows.forEach((r, i) => {
+    r.addEventListener('mouseenter', () => show(i));
+    r.addEventListener('focus', () => show(i));
+    r.addEventListener('click', () => {
+      pinned = i;
+      show(i);
+    });
+  });
+  index.addEventListener('mouseleave', () => show(pinned));
+  index.addEventListener('focusout', (e) => {
+    if (!index.contains(e.relatedTarget as Node | null)) show(pinned);
+  });
+  index.addEventListener('keydown', (e) => {
+    const i = focusables.indexOf(document.activeElement as HTMLElement);
+    if (i < 0) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      focusables[Math.min(i + 1, focusables.length - 1)]?.focus();
+    }
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      focusables[Math.max(i - 1, 0)]?.focus();
+    }
+  });
+  show(0);
+</script>

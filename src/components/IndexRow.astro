@@ -1,0 +1,28 @@
+---
+import type { IndexItem } from '../data/items';
+
+interface Props {
+  item: IndexItem;
+  /** Position in the full items array; the Inspector script reads it from data-i. */
+  i: number;
+}
+const { item, i } = Astro.props;
+---
+
+{
+  item.href ? (
+    <a class="r" href={item.href} data-i={i} aria-controls="insp">
+      <span class="mono">{item.index}</span>
+      <span class="t">{item.title}</span>
+      <span class="mono c">{item.category}</span>
+      <span class="arr" aria-hidden="true">→</span>
+    </a>
+  ) : (
+    <button class="r" type="button" data-i={i} aria-controls="insp">
+      <span class="mono">{item.index}</span>
+      <span class="t">{item.title}</span>
+      <span class="mono c">{item.category}</span>
+      <span class="arr" aria-hidden="true">→</span>
+    </button>
+  )
+}

@@ -1,0 +1,58 @@
+---
+import { links } from '../data/items';
+
+interface Props {
+  home?: boolean;
+}
+const { home = false } = Astro.props;
+---
+
+<div class="top mono">
+  <nav aria-label="Utility">
+    <a class="u" href={links.github} target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    <a class="u" href={links.linkedin} target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>
+    <button class="mono u" id="theme-toggle" type="button">Dark mode</button>
+  </nav>
+</div>
+
+<header class={home ? 'masthead' : 'masthead mini'}>
+  {
+    home ? (
+      <h1 class="ha">
+        HA<span class="dot" aria-hidden="true" />
+        <span class="sr-only">Hardy Ahuja</span>
+      </h1>
+    ) : (
+      <a class="ha" href="/" aria-label="Hardy Ahuja, back to the index">
+        HA<span class="dot" aria-hidden="true" />
+      </a>
+    )
+  }
+  {
+    home && (
+      <div class="meta">
+        <p class="name">Hardy Ahuja</p>
+        <p class="intro">Hey, I'm Hardy. I'm a Software Development student at SAIT in Calgary, and I build full-stack web apps and client sites.</p>
+      </div>
+    )
+  }
+</header>
+
+<script>
+  const btn = document.getElementById('theme-toggle');
+  const root = document.documentElement;
+  const label = () => {
+    if (btn) btn.textContent = root.dataset.theme === 'dark' ? 'Light mode' : 'Dark mode';
+  };
+  label();
+  btn?.addEventListener('click', () => {
+    const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    root.dataset.theme = next;
+    try {
+      localStorage.setItem('theme', next);
+    } catch {
+      /* Storage is blocked (private browsing, for example). The theme still switches on this page. */
+    }
+    label();
+  });
+</script>
