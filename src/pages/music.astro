@@ -1,0 +1,111 @@
+---
+import Base from '../layouts/Base.astro';
+import { SPOTIFY_PROFILE_URL, musicIntro } from '../data/music';
+import { getMusic } from '../lib/spotify';
+
+const { source, favoriteArtists, topTracks, wrappedTracks, wrappedArtists } = await getMusic();
+const pad = (n: number) => String(n).padStart(2, '0');
+const live = source === 'live';
+---
+
+<Base title="Hardy Ahuja · Music" description="What Hardy Ahuja is listening to: favorite artists, current top songs and 2026 Wrapped.">
+  <p class="back mono"><a class="u" href="/">← Back to Index</a></p>
+
+  <main class="music">
+    <section class="mhead" aria-label="Music">
+      <h1 class="ptitle">Music<span class="dot" aria-hidden="true"></span></h1>
+      <div class="mside">
+        <p class="status mono" data-source={source}><i aria-hidden="true"></i>{live ? 'Live from Spotify API' : 'Curated Rotation'}</p>
+        <a class="gh mono big" href={SPOTIFY_PROFILE_URL} target="_blank" rel="noopener noreferrer">Open Spotify Profile ↗</a>
+      </div>
+    </section>
+
+    <section aria-labelledby="fav">
+      <h2 class="sec mono" id="fav"><span>Favorite Artists</span><span>({pad(favoriteArtists.length)})</span></h2>
+      {live && <p class="note mono">My top artists on Spotify over the last 6 months</p>}
+      <div class="split">
+        <p class="lead">{musicIntro}</p>
+        <ol class="mlist">
+          {
+            favoriteArtists.map((a, i) => (
+              <li>
+                <a class="r" href={a.url} target="_blank" rel="noopener noreferrer">
+                  <span class="mono">{pad(i + 1)}</span>
+                  <span class="t">{a.name}</span>
+                  <span class="mono c">{a.note}</span>
+                  <span class="arr" aria-hidden="true">↗</span>
+                </a>
+              </li>
+            ))
+          }
+        </ol>
+      </div>
+    </section>
+
+    <section aria-labelledby="top">
+      <h2 class="sec mono" id="top"><span>Current Top Songs</span><span>({pad(topTracks.length)})</span></h2>
+      <p class="note mono">{live ? 'My most played on Spotify over the last 4 weeks' : 'A rotation I picked. Live Spotify data shows up once it’s connected.'}</p>
+      <ol class="mlist">
+        {
+          topTracks.map((t, i) => (
+            <li>
+              <a class="r trow" href={t.url} target="_blank" rel="noopener noreferrer">
+                <span class="mono">{pad(i + 1)}</span>
+                <span class="tt">
+                  <span class="t">{t.title}</span>
+                  <span class="by">{t.artist} · {t.album}</span>
+                </span>
+                <span class="mono lis">Listen ↗</span>
+              </a>
+            </li>
+          ))
+        }
+      </ol>
+    </section>
+
+    <section aria-labelledby="wrapped">
+      <h2 class="sec mono" id="wrapped"><span>2026 Wrapped</span><span>{live ? 'Long-term' : 'Curated'}</span></h2>
+      <p class="note mono">{live ? 'What I’ve played the most over the past year, straight from Spotify' : 'Placeholder picks until Spotify is connected'}</p>
+      <div class="two">
+        <div>
+          <h3 class="sub mono">Top Tracks of 2026</h3>
+          <ol class="mlist">
+            {
+              wrappedTracks.map((t, i) => (
+                <li>
+                  <a class="r trow compact" href={t.url} target="_blank" rel="noopener noreferrer">
+                    <span class="mono">{pad(i + 1)}</span>
+                    <span class="tt">
+                      <span class="t">{t.title}</span>
+                      <span class="by">{t.artist}</span>
+                    </span>
+                    <span class="arr" aria-hidden="true">↗</span>
+                  </a>
+                </li>
+              ))
+            }
+          </ol>
+        </div>
+        <div>
+          <h3 class="sub mono">Top Artists of 2026</h3>
+          <ol class="mlist">
+            {
+              wrappedArtists.map((a, i) => (
+                <li>
+                  <a class="r trow compact" href={a.url} target="_blank" rel="noopener noreferrer">
+                    <span class="mono">{pad(i + 1)}</span>
+                    <span class="tt">
+                      <span class="t">{a.name}</span>
+                      {a.note && <span class="by">{a.note}</span>}
+                    </span>
+                    <span class="arr" aria-hidden="true">↗</span>
+                  </a>
+                </li>
+              ))
+            }
+          </ol>
+        </div>
+      </div>
+    </section>
+  </main>
+</Base>
